@@ -41,6 +41,123 @@ The project consists of **4 coordinated applications**:
 
 ---
 
+## 📸 Demo Screenshots
+
+### 📱 Passenger Mobile App (`metroHcmc---appMobile`)
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-login.png" alt="Mobile Login & Biometrics" width="195" /><br />
+      <sub><b>Login &amp; FaceID / Biometrics</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-home.png" alt="Passenger Home Screen" width="195" /><br />
+      <sub><b>Home &amp; Notifications</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-buy-ticket.png" alt="Buy Ticket Screen" width="195" /><br />
+      <sub><b>Pass &amp; Single-Ride Tickets</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-order-confirm.png" alt="Order Confirmation & PayOS" width="195" /><br />
+      <sub><b>Checkout, Promo &amp; PayOS</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="4">
+      <table>
+        <tr>
+          <td align="center" width="33%">
+            <img src="./docs/screenshots/mobile-ticket-qr.png" alt="QR Ticket Wallet" width="205" /><br />
+            <sub><b>My Tickets &amp; Active QR Code</b></sub>
+          </td>
+          <td align="center" width="33%">
+            <img src="./docs/screenshots/mobile-metro-map.png" alt="Interactive Metro Line 1 Map" width="205" /><br />
+            <sub><b>Interactive Metro Map &amp; GPS</b></sub>
+          </td>
+          <td align="center" width="33%">
+            <img src="./docs/screenshots/mobile-account.png" alt="Passenger Account & Profile" width="205" /><br />
+            <sub><b>Account Profile &amp; Security</b></sub>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+### 📷 Inspector Scanner App (`metro-scanner-app`)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/scanner-home.png" alt="Scanner Inspector Home" width="235" /><br />
+      <sub><b>Inspector Dashboard</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/scanner-qr-valid.png" alt="QR Ticket Validation Scanner" width="235" /><br />
+      <sub><b>Live QR Scan &amp; Gate Check-In Validation</b></sub>
+    </td>
+  </tr>
+</table>
+
+### 🖥️ Admin Dashboard (`metroHcmc---Admin`) &amp; Backend API
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/admin-dashboard.png" alt="Admin Overview Dashboard" width="100%" /><br />
+      <sub><b>System Overview, Realtime KPIs &amp; Audit Logs</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/admin-statistics.png" alt="Admin Revenue & Traffic Analytics" width="100%" /><br />
+      <sub><b>Revenue Trends, Ticket Distribution &amp; Station Traffic</b></sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>🔍 View more Admin Management, System Map &amp; Swagger API Screenshots (6 screens)</summary>
+
+<br />
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/admin-station-map.png" alt="Admin Full Metro System Map" width="100%" /><br />
+      <sub><b>Interactive Metro System Overview Map (14 Stations)</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/admin-stations.png" alt="Station Management" width="100%" /><br />
+      <sub><b>Metro Line 1 Station Management</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/admin-tickets.png" alt="Ticket Products & Fare Rules" width="100%" /><br />
+      <sub><b>Ticket Products &amp; Fare Rules Configuration</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/admin-customers.png" alt="Customer Management" width="100%" /><br />
+      <sub><b>Customer Management &amp; Ride History</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/admin-promotions.png" alt="Promotions & Giftcodes" width="100%" /><br />
+      <sub><b>Promotions &amp; Giftcode Campaigns</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/swagger-api.png" alt="Swagger OpenAPI Documentation" width="100%" /><br />
+      <sub><b>Backend REST API Documentation (Swagger / OpenAPI 3.0)</b></sub>
+    </td>
+  </tr>
+</table>
+
+</details>
+
+---
+
 ## 🧰 Tech Stack
 
 | Layer | Technologies |

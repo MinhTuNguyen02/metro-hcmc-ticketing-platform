@@ -282,6 +282,71 @@ BEFORE UPDATE ON tickets
 FOR EACH ROW
 EXECUTE FUNCTION internal.tickets_set_used_at();
 
+-- Trigger Helper: Tự động cập nhật cột updated_at khi UPDATE
+CREATE OR REPLACE FUNCTION internal.fn_set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at := NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_users_set_updated_at ON users;
+CREATE TRIGGER trg_users_set_updated_at
+BEFORE UPDATE ON users
+FOR EACH ROW
+EXECUTE FUNCTION internal.fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_payments_set_updated_at ON payments;
+CREATE TRIGGER trg_payments_set_updated_at
+BEFORE UPDATE ON payments
+FOR EACH ROW
+EXECUTE FUNCTION internal.fn_set_updated_at();
+
+-- Trigger Helper: Đồng bộ state <-> status trên bảng lines
+CREATE OR REPLACE FUNCTION internal.fn_sync_line_state_status()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.state IS NULL THEN
+    NEW.state := (COALESCE(NEW.status, 'active') = 'active');
+  END IF;
+  IF NEW.status IS NULL THEN
+    NEW.status := CASE WHEN NEW.state THEN 'active' ELSE 'inactive' END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_lines_sync_state_status ON lines;
+CREATE TRIGGER trg_lines_sync_state_status
+BEFORE INSERT OR UPDATE ON lines
+FOR EACH ROW
+EXECUTE FUNCTION internal.fn_sync_line_state_status();
+
+-- Trigger Helper: Đồng bộ state <-> is_active trên bảng promotions
+CREATE OR REPLACE FUNCTION internal.fn_sync_promotion_state_active()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.state := COALESCE(NEW.state, NEW.is_active, TRUE);
+    NEW.is_active := COALESCE(NEW.is_active, NEW.state, TRUE);
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF NEW.state IS DISTINCT FROM OLD.state AND NEW.is_active IS NOT DISTINCT FROM OLD.is_active THEN
+      NEW.is_active := NEW.state;
+    ELSIF NEW.is_active IS DISTINCT FROM OLD.is_active AND NEW.state IS NOT DISTINCT FROM OLD.state THEN
+      NEW.state := NEW.is_active;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_promotions_sync_state_active ON promotions;
+CREATE TRIGGER trg_promotions_sync_state_active
+BEFORE INSERT OR UPDATE ON promotions
+FOR EACH ROW
+EXECUTE FUNCTION internal.fn_sync_promotion_state_active();
+
 -- Helper: Kiểm tra vé pass có còn hiệu lực không
 CREATE OR REPLACE FUNCTION internal.fn_is_ticket_in_effect(p_ticket_id integer, p_scan_time timestamptz)
 RETURNS boolean
@@ -588,6 +653,7 @@ BEGIN
     'user', json_build_object(
       'user_id', v_user_id,
       'email', v_primary_email,
+      'primary_email', v_primary_email,
       'display_name', v_display_name,
       'role', v_role
     ),
@@ -718,6 +784,14 @@ BEGIN
   DELETE FROM auth_tokens WHERE token = p_reset_token;
 
   RETURN json_build_object('success', TRUE, 'message', 'Đặt lại mật khẩu thành công');
+END;
+$$;
+
+-- Alias đặt lại mật khẩu qua token (tương thích ngược)
+CREATE OR REPLACE FUNCTION api.fn_auth_reset_password_via_token_json(p_token uuid, p_new_password text) RETURNS json
+LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN api.fn_auth_reset_password_json(p_token, p_new_password);
 END;
 $$;
 
@@ -1047,6 +1121,13 @@ BEGIN
     user_id, v_product_code, from_station, to_station, stops, final_price, 'NEW'
   ) RETURNING ticket_id INTO new_ticket_id;
 
+  IF promo_code IS NOT NULL AND trim(promo_code) <> '' THEN
+    UPDATE promotions
+    SET used_count = used_count + 1
+    WHERE UPPER(code) = UPPER(trim(promo_code))
+      AND used_count < max_usage;
+  END IF;
+
   INSERT INTO audit_log (actor_user, action, object_type, object_id, payload_json)
   VALUES (user_id, 'TICKET_CREATED_SINGLE', 'TICKET', new_ticket_id::TEXT,
     json_build_object('final_price', final_price, 'promo_code', promo_code, 'from', from_station, 'to', to_station));
@@ -1088,6 +1169,17 @@ BEGIN
   ) VALUES (
     user_id, product_code, v_calc_price, 'NEW'
   ) RETURNING ticket_id INTO new_ticket_id;
+
+  IF promo_code IS NOT NULL AND trim(promo_code) <> '' THEN
+    UPDATE promotions
+    SET used_count = used_count + 1
+    WHERE UPPER(code) = UPPER(trim(promo_code))
+      AND used_count < max_usage;
+  END IF;
+
+  INSERT INTO audit_log (actor_user, action, object_type, object_id, payload_json)
+  VALUES (user_id, 'TICKET_CREATED_PASS', 'TICKET', new_ticket_id::TEXT,
+    jsonb_build_object('product_code', product_code, 'final_price', v_calc_price, 'promo_code', promo_code));
 
   RETURN json_build_object(
     'data', json_build_object(
@@ -1156,12 +1248,17 @@ BEGIN
         SELECT COALESCE(json_agg(
           json_build_object(
             'ticket_id', t.ticket_id,
+            'product_code', t.product_code,
             'product_name', tp.name_vi,
             'type', tp.type,
+            'from_station', t.from_station,
+            'to_station', t.to_station,
+            'stops', t.stops,
             'final_price', t.final_price,
             'status', t.status,
             'valid_from', t.valid_from,
             'valid_to', t.valid_to,
+            'used_at', t.used_at,
             'qr_code', t.qr_code,
             'created_at', t.created_at
           ) ORDER BY t.created_at DESC
@@ -1252,6 +1349,14 @@ BEGIN
     RETURN jsonb_build_object('success', FALSE, 'message', 'Không thể xác nhận thanh toán (có thể đã FAILED hoặc không ở trạng thái PENDING).');
   END IF;
 
+  INSERT INTO audit_log (action, object_type, object_id, payload_json)
+  VALUES (
+    'PAYMENT_CONFIRMED',
+    'PAYMENT',
+    updated_payment.payment_id::text,
+    jsonb_build_object('ticket_id', updated_payment.ticket_id, 'amount', updated_payment.amount, 'method', updated_payment.method)
+  );
+
   RETURN jsonb_build_object(
     'success', TRUE,
     'payment', jsonb_strip_nulls(row_to_json(updated_payment)::jsonb)
@@ -1276,6 +1381,9 @@ BEGIN
     UPDATE tickets
     SET status = 'CANCELLED'
     WHERE ticket_id = v_ticket_id AND status = 'NEW';
+
+    INSERT INTO audit_log (action, object_type, object_id, payload_json)
+    VALUES ('PAYMENT_FAILED', 'PAYMENT', p_payment_id::text, jsonb_build_object('ticket_id', v_ticket_id));
   END IF;
 
   RETURN jsonb_build_object('success', TRUE, 'message', 'Thanh toán đã được đánh dấu thất bại');
@@ -2142,7 +2250,7 @@ BEGIN
     GROUP BY created_at::DATE
   ) AS daily_sales;
 
-  RETURN json_build_object('ok', TRUE, 'data', json_build_object('rows', v_rows));
+  RETURN json_build_object('ok', TRUE, 'rows', v_rows, 'data', json_build_object('rows', v_rows));
 END;
 $$;
 
@@ -2204,7 +2312,7 @@ BEGIN
     GROUP BY station_code
   ) AS t;
 
-  RETURN json_build_object('ok', TRUE, 'data', json_build_object('rows', COALESCE(v_rows, '[]'::JSON)));
+  RETURN json_build_object('ok', TRUE, 'rows', COALESCE(v_rows, '[]'::JSON), 'data', json_build_object('rows', COALESCE(v_rows, '[]'::JSON)));
 END;
 $$;
 
